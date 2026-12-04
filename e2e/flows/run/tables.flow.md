@@ -230,6 +230,7 @@ expect:
    # Sam comments on the row "returning, 120"
    - goto: "{{sam_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18189/shop/review/pricing.discount"
    - expect: { role: cell, name: "15%" }
    - select: { label: Comment on, option: "Step 1, row: returning, 120" }

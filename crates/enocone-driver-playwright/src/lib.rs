@@ -11,10 +11,10 @@ use anyhow::{Context, anyhow};
 use async_trait::async_trait;
 use enocone_engine::driver::{Driver, NetRequest, Route, RouteAnswer, Session, SessionOptions, UiAction, UiQuery};
 use enocone_spec::blocks::{By, Locator};
-use playwright_rs::protocol::{BrowserContext, BrowserContextOptions, FulfillOptions, GotoOptions, Locator as PwLocator, Page, StorageState, Viewport, WaitUntil};
+use playwright_rs::protocol::{BrowserContext, BrowserContextOptions, ClickOptions, FulfillOptions, GotoOptions, Locator as PwLocator, Page, StorageState, Viewport, WaitUntil};
 use playwright_rs::server::channel_owner::ChannelOwner;
 use playwright_rs::{LaunchOptions, Playwright};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub struct PlaywrightDriver {
     _pw: Playwright,
@@ -229,6 +229,13 @@ impl PwSession {
         l
     }
 
+    /// `Locator::press` without waiting for a navigation it starts:
+    /// playwright-rs's `PressOptions` has no `no_wait_after`.
+    async fn press_dispatched(&self, l: &PwLocator, key: &str, timeout: Duration) -> playwright_rs::Result<()> {
+        let params = json!({ "selector": l.selector(), "key": key, "strict": true, "timeout": timeout.as_millis() as f64, "noWaitAfter": true });
+        self.page.main_frame().await?.channel().send_no_result("press", params).await
+    }
+
     async fn set_timeout(&self, t: Duration) {
         let ms = t.as_millis() as f64;
         let changed = {
@@ -241,6 +248,12 @@ impl PwSession {
             self.page.set_default_timeout(ms).await;
         }
     }
+}
+
+/// An action returns once dispatched. A navigation it starts is waited for
+/// by the flow's next `wait` or `expect`, under that step's own timeout.
+fn dispatched() -> ClickOptions {
+    ClickOptions::builder().no_wait_after(true).build()
 }
 
 fn clean(e: playwright_rs::Error) -> anyhow::Error {
@@ -266,8 +279,8 @@ impl Session for PwSession {
         self.set_timeout(timeout).await;
         let l = self.build(target);
         match action {
-            UiAction::Click => l.click(None).await,
-            UiAction::DblClick => l.dblclick(None).await,
+            UiAction::Click => l.click(dispatched()).await,
+            UiAction::DblClick => l.dblclick(dispatched()).await,
             UiAction::Hover => l.hover(None).await,
             UiAction::Fill(v) => l.fill(&v, None).await,
             UiAction::Check => l.check(None).await,
@@ -278,7 +291,7 @@ impl Session for PwSession {
                 let by = if labels.iter().any(|t| t.trim() == v) { playwright_rs::protocol::SelectOption::Label(v.clone()) } else { playwright_rs::protocol::SelectOption::Value(v.clone()) };
                 l.select_option(by, None).await.map(|_| ())
             }
-            UiAction::Press(k) => l.press(&k, None).await,
+            UiAction::Press(k) => self.press_dispatched(&l, &k, timeout).await,
             UiAction::Upload(f) => l.set_input_files(&std::path::PathBuf::from(f), None).await,
         }
         .map_err(clean)

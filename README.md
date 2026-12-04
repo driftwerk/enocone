@@ -215,6 +215,14 @@ setup flow can delete every old resource before creating a fresh one.
 An `http` block with `session: browser` sends the signed-in browser's
 cookies, for endpoints that accept only a browser session.
 
+A browser action (`click`, `press`, `check`…) returns once the browser has
+dispatched it: the action timeout (`[run] timeout`) covers finding the
+element and acting on it, not the page the action opens. A step that relies
+on that page waits for it with `wait: { url: … }`, bounded by
+`[run] navigation_timeout`, or an `expect` on something only that page shows,
+so a slow sign-in or payment redirect is judged by the navigation timeout. A
+`goto` straight after a submit can cancel the submit's navigation.
+
 A browser step can check the requests the page made with a `requests:`
 action: how many matched a URL pattern, their status, and where they went
 (`"*/api/admin/*"` with `count: 0` checks a screen never calls the admin

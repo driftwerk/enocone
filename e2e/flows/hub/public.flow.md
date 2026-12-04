@@ -77,11 +77,13 @@ flowchart LR
    # Sam signs in and comments on the flow, then signs out
    - goto: "{{sam_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18190/shop/review/quotes.accept-from-email"
    - fill: { label: Your comment, value: "Should the link also work on a phone?" }
    - click: { button: Comment }
    - expect: "Open comments (1)"
    - click: Sign out
+   - expect: { label: Work email }
    ```
 
 ## When
@@ -114,6 +116,7 @@ flowchart LR
    # Priya makes shop public from its Members page, after the warning
    - goto: "{{priya_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18190/shop/members"
    - expect: "Visibility: Private"
    - expect: "becomes visible to anyone with the link"
@@ -138,6 +141,7 @@ flowchart LR
    ```browser
    # A visitor reads the review page, with Sam's comment but not his email
    - click: Sign out
+   - expect: { label: Work email }
    - goto: "http://127.0.0.1:18190/shop/review/quotes.accept-from-email"
    - expect: { heading: Client accepts a quote from the email }
    - expect: "Should the link also work on a phone?"
@@ -189,11 +193,13 @@ flowchart LR
    # Priya hides shop from search engines
    - goto: "{{priya_link3}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18190/shop/members"
    - expect: "Search engines can find it."
    - click: { button: Hide from search engines }
    - expect: "Hidden from search engines."
    - click: Sign out
+   - expect: { label: Work email }
    ```
    ```exec
    # Check the search-engine header on the project page and a run, signed out
@@ -215,10 +221,12 @@ flowchart LR
    # Priya makes shop private again
    - goto: "{{priya_link2}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18190/shop/members"
    - click: { button: Make private }
    - expect: "Visibility: Private"
    - click: Sign out
+   - expect: { label: Work email }
    ```
    ```exec
    # Open the pages without signing in once more, then stop the test site

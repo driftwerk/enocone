@@ -75,12 +75,13 @@ flowchart LR
    # Priya opens the first run, chooses Delete run, and confirms
    - goto: "{{priya_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: http://127.0.0.1:18191/shop/runs/1/
    - click: Delete run
    - expect: { text: "This can't be undone." }
    - screenshot
    - click: { role: button, name: Delete run 1 }
-   - expect: { url: http://127.0.0.1:18191/shop }
+   - expect: { url: "^http://127.0.0.1:18191/shop$" }
    ```
 
 ## Then
