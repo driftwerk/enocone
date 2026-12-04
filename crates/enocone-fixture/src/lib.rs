@@ -71,6 +71,32 @@ document.getElementById('export').onclick = () => fetch('/api/export/scoped/q1.c
     )
 }
 
+#[derive(Deserialize)]
+struct Delay {
+    ms: u64,
+}
+
+/// A form whose submit redirects `ms` milliseconds later, and a button that starts no navigation.
+async fn slow_form(Query(d): Query<Delay>) -> Html<String> {
+    page(
+        "Slow redirect",
+        &format!(
+            r#"<h1>Slow redirect</h1><form method="post" action="/slow-redirect?ms={}"><label>Reference <input name="reference"></label><button>Send</button></form>
+<button type="button" onclick="document.getElementById('noted').textContent = 'Noted'">Note</button><p id="noted"></p>"#,
+            d.ms
+        ),
+    )
+}
+
+async fn slow_redirect(Query(d): Query<Delay>) -> Redirect {
+    tokio::time::sleep(std::time::Duration::from_millis(d.ms)).await;
+    Redirect::to("/slow-redirect/done")
+}
+
+async fn slow_done() -> Html<String> {
+    page("Arrived", "<h1>Arrived</h1>")
+}
+
 async fn report_data(Path(id): Path<String>) -> Json<Value> {
     Json(json!({ "id": id, "total": 42 }))
 }
@@ -112,6 +138,8 @@ pub fn app() -> Router {
         .route("/", get(home))
         .route("/login", get(login_page).post(login))
         .route("/reports", get(reports_page))
+        .route("/slow-redirect", get(slow_form).post(slow_redirect))
+        .route("/slow-redirect/done", get(slow_done))
         .route("/api/quarterly/{id}", get(report_data))
         .route("/api/export/scoped/{file}", get(export_scoped))
         .route("/api/auth/session", get(session))

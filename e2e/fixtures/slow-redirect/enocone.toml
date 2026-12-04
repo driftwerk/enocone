@@ -1,0 +1,12 @@
+# Used by enocone's own suite (e2e/flows/run/slow-redirect.flow.md): a form
+# whose submit redirects later than the action timeout but within the
+# navigation timeout (flows/), or later than both (late/).
+project = "slow-redirect-fixture"
+default_env = "local"
+
+[run]
+timeout = "1s"
+navigation_timeout = "5s"
+
+[env.local]
+WEB = "http://127.0.0.1:4010"

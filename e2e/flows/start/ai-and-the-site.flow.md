@@ -101,6 +101,7 @@ flowchart LR
    ```browser
    - goto: "{{sam_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18187/shop/review/quotes.accept-from-email"
    - fill: { label: Passage you're commenting on, value: "expires after 14 days" }
    - fill: { label: Your comment, value: "14 days is too short for conveyancing; clients often wait for a mortgage offer." }

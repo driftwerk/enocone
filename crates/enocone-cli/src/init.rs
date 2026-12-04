@@ -83,7 +83,9 @@ Shared login used by the `user` auth profile.
 
 2. **The app is shown signed in**
    ```expect
-   url: "{{env.WEB}}"
+   # Check something only a signed-in page shows, so the sign-in is saved once it has finished
+   role: button
+   name: Sign out
    ```
 "#;
 

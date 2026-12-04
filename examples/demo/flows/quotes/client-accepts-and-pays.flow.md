@@ -50,6 +50,7 @@ the client is left unsure whether they paid.
 
 4. **Jane pays £1,368.00 by card**
    ```browser
+   - expect: { heading: Pay for your quote }
    - fill: { label: Card number, value: "4242 4242 4242 4242" }
    - click: Pay £1,368.00
    ```

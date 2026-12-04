@@ -75,6 +75,7 @@ flowchart LR
    ```browser
    - goto: "{{sam_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18185/shop/review"
    - click: Client accepts a quote from the email
    - expect: { heading: Client accepts a quote from the email }
@@ -84,8 +85,10 @@ flowchart LR
    - expect: "Open comments (1)"
    - expect: { button: Resolve, hidden: true }
    - click: Sign out
+   - expect: { label: Work email }
    - goto: "{{priya_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18185/shop/review/quotes.accept-from-email"
    - fill: { label: "Reply to sam+{{run.short_id}}@example.test", value: "Agreed, I'll make it 30 days." }
    - click: { button: Reply }

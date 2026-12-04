@@ -86,6 +86,7 @@ flowchart LR
    ```browser
    - goto: "{{priya_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "{{run_url}}"
    - expect: { heading: All 1 business flows passed }
    - click: Client accepts and pays a quote from the new quote page

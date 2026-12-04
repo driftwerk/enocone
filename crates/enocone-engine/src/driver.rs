@@ -78,7 +78,9 @@ pub trait Session: Send + Sync {
     async fn goto_committed(&self, url: &str, timeout: Duration) -> anyhow::Result<()> {
         self.goto(url, timeout).await
     }
-    /// Perform an action, waiting up to `timeout` for the element to be actionable.
+    /// Perform an action, waiting up to `timeout` for the element to be
+    /// actionable. It returns once the action is dispatched, never waiting
+    /// for a navigation the action starts.
     async fn act(&self, target: &Locator, action: UiAction, timeout: Duration) -> anyhow::Result<()>;
     /// Press a key on whatever has focus.
     async fn press(&self, key: &str) -> anyhow::Result<()>;

@@ -47,6 +47,7 @@ flowchart LR
    ```browser
    - goto: "{{owner_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18183/shop/members"
    - expect: { heading: Who can see Shop }
    - expect: "owner+{{run.short_id}}@example.test"
@@ -99,8 +100,10 @@ flowchart LR
    ```browser
    - goto: "http://127.0.0.1:18183/"
    - click: Sign out
+   - expect: { label: Work email }
    - goto: "{{sam_link}}"
    - click: Sign in to
+   - expect: { button: Sign out }
    - goto: "http://127.0.0.1:18183/shop/review/quotes.accept-from-email"
    - fill: { label: Your comment, value: "Looks right to me." }
    - click: { button: Comment }
@@ -118,6 +121,7 @@ flowchart LR
    ```browser
    - goto: "http://127.0.0.1:18183/"
    - click: Sign out
+   - expect: { label: Work email }
    - goto: "{{olu_link}}"
    - click: Sign in to
    - expect: { link: Billing }

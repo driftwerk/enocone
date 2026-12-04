@@ -94,6 +94,7 @@ flowchart LR
    - goto: "{{sign_in}}"
    - expect: "Continue as sam+"
    - click: Sign in to
+   - expect: { button: Sign out }
    ```
 
 ## Then

@@ -162,6 +162,13 @@ signed-in session. Paths starting with `/` are resolved against `env.WEB`.
 - screenshot
 ```
 
+An action returns once dispatched and never waits for the page it opens:
+after a click or Enter that navigates, wait for that page (`wait: { url: … }`,
+under `[run] navigation_timeout`, or an `expect` only it satisfies) before a
+`goto` or anything else that relies on it. A login fragment ends that way
+too, since its cookies are saved once its last step passes, and so does a
+`browser_act` that should show the page it opens.
+
 Locators, best first: `role` + `name` (or shorthand `heading: X`,
 `button: X`, `link: X`, `checkbox: X`…), `label`, `text`, `placeholder`,
 `test_id`, `css` (last resort). Add `within: <locator>` to scope and
