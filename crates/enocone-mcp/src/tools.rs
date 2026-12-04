@@ -890,7 +890,7 @@ impl Enocone {
     }
 
     #[tool(
-        description = "Perform browser actions in an open session, written exactly like a ```browser block (goto, click, fill, check, select, press, wait, expect, capture…). Returns each action's outcome, the URL and the page snapshot."
+        description = "Perform browser actions in an open session, written exactly like a ```browser block (goto, click, fill, check, select, press, wait, expect, capture…). Returns each action's outcome, the URL and the page snapshot. An action returns once dispatched: end with a wait or expect for the page it opens to see that page."
     )]
     async fn browser_act(&self, Parameters(a): Parameters<BrowserActArgs>) -> Result<CallToolResult, McpError> {
         let name = a.session.unwrap_or_else(|| DEFAULT_SESSION.into());

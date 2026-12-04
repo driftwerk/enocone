@@ -230,10 +230,15 @@ impl PwSession {
     }
 
     /// `Locator::press` without waiting for a navigation it starts:
-    /// playwright-rs's `PressOptions` has no `no_wait_after`.
-    async fn press_dispatched(&self, l: &PwLocator, key: &str, timeout: Duration) -> playwright_rs::Result<()> {
-        let params = json!({ "selector": l.selector(), "key": key, "strict": true, "timeout": timeout.as_millis() as f64, "noWaitAfter": true });
-        self.page.main_frame().await?.channel().send_no_result("press", params).await
+    /// playwright-rs's `PressOptions` has no `no_wait_after`. Every locator
+    /// `build` makes lives in the main frame.
+    async fn press_dispatched(&self, l: &PwLocator, key: &str) -> playwright_rs::Result<()> {
+        let params = json!({ "selector": l.selector(), "key": key, "strict": true, "timeout": *locked(&self.timeout_ms), "noWaitAfter": true });
+        self.page.main_frame().await?.channel().send_no_result("press", params).await.map_err(|e| match e {
+            playwright_rs::Error::ProtocolError(m) => playwright_rs::Error::ProtocolError(format!("{m} [selector: {}]", l.selector())),
+            playwright_rs::Error::Timeout(m) => playwright_rs::Error::Timeout(format!("{m} [selector: {}]", l.selector())),
+            other => other,
+        })
     }
 
     async fn set_timeout(&self, t: Duration) {
@@ -291,7 +296,7 @@ impl Session for PwSession {
                 let by = if labels.iter().any(|t| t.trim() == v) { playwright_rs::protocol::SelectOption::Label(v.clone()) } else { playwright_rs::protocol::SelectOption::Value(v.clone()) };
                 l.select_option(by, None).await.map(|_| ())
             }
-            UiAction::Press(k) => self.press_dispatched(&l, &k, timeout).await,
+            UiAction::Press(k) => self.press_dispatched(&l, &k).await,
             UiAction::Upload(f) => l.set_input_files(&std::path::PathBuf::from(f), None).await,
         }
         .map_err(clean)

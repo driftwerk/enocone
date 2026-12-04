@@ -236,6 +236,7 @@ expect:
    - select: { label: Comment on, option: "Step 1, row: returning, 120" }
    - fill: { label: Your comment, value: "Returning customers get 10% from 100; 15% was the old rate." }
    - click: { button: Comment }
+   - expect: "Open comments (1)"
    - expect: "Step 1, row: returning, 120"
    ```
    ```exec

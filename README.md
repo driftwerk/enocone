@@ -140,6 +140,11 @@ http blocks with `auth:`, including ones tried through the MCP server. The
 uses that need only the saved sign-in keep working. After the 30 seconds,
 the next use that needs the token tries again.
 
+A login fragment ends with a step only the signed-in page satisfies, such as
+an `expect` on its Sign out button: enocone saves the browser's cookies as
+soon as the fragment's last step passes, and the click that submits the
+login does not wait for the answer.
+
 A login fragment must not sign in as its own profile, directly or through
 other profiles' logins (for example `as: staff` or `auth: staff` inside
 staff's own login): enocone refuses such a sign-in instead of waiting forever.
@@ -218,10 +223,11 @@ cookies, for endpoints that accept only a browser session.
 A browser action (`click`, `press`, `check`…) returns once the browser has
 dispatched it: the action timeout (`[run] timeout`) covers finding the
 element and acting on it, not the page the action opens. A step that relies
-on that page waits for it with `wait: { url: … }`, bounded by
-`[run] navigation_timeout`, or an `expect` on something only that page shows,
-so a slow sign-in or payment redirect is judged by the navigation timeout. A
-`goto` straight after a submit can cancel the submit's navigation.
+on that page waits for it first: `wait: { url: … }` waits up to
+`[run] navigation_timeout`, so a slow sign-in or payment redirect is judged
+by the navigation timeout, and an `expect` on something only that page shows
+waits up to the action timeout. A `goto` straight after a submit can cancel
+the submit's navigation.
 
 A browser step can check the requests the page made with a `requests:`
 action: how many matched a URL pattern, their status, and where they went
