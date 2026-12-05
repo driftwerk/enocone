@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# gh as the action calls it. `api` answers STUB_STATUS, and fails as a rate
-# limit when that is `unavailable`. `release download` copies the assets
-# named by -p from the STUB_RELEASE folder into -D, and fails when none match.
+# gh as the action calls it, recording whether it was given GH_TOKEN. `api`
+# answers STUB_STATUS, and fails as a rate limit when that is `unavailable`.
+# `release download` copies the assets named by -p from the STUB_RELEASE
+# folder into -D, and fails when none match.
 echo "gh $*" >> "$STUB_CALLS"
+[ -n "${GH_TOKEN:-}" ] && echo "gh saw GH_TOKEN" >> "$STUB_CALLS"
 case "$1" in
 api)
   [ "$STUB_STATUS" = unavailable ] && { echo "HTTP 429: rate limited" >&2; exit 1; }

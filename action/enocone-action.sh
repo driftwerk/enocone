@@ -20,6 +20,38 @@ stamp() {
   printf '%s\n' "$ENOCONE_KEY" > "$1/source-key"
 }
 
+# Whether $root holds an enocone stamped with the key $1.
+installed() {
+  [ -x "$root/bin/enocone" ] && [ "$(cat "$root/source-key" 2>/dev/null)" = "$1" ]
+}
+
+# Moves $root aside and deletes it, so another job sharing this home never
+# sees it half removed.
+discard() {
+  local old
+  [ -e "$root" ] || return 0
+  old=$(mktemp -d "$root.old.XXXXXX") || return
+  mv "$root" "$old/" 2>/dev/null
+  rm -rf "$old"
+}
+
+# Makes the install in $1 the root. rename(2) refuses a root another job
+# created meanwhile instead of moving the install into it (as mv would); a
+# concurrent install of the same source is kept, another is replaced.
+place() {
+  local attempt
+  for attempt in 1 2 3; do
+    if installed "$ENOCONE_KEY"; then
+      rm -rf "$1"
+      return 0
+    fi
+    discard
+    perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$1" "$root" && return 0
+  done
+  echo "::error title=enocone::Another job kept replacing $root (tried $attempt times)."
+  return 1
+}
+
 target_triple() {
   case "$RUNNER_OS/$RUNNER_ARCH" in
     Linux/X64) echo x86_64-unknown-linux-gnu ;;
@@ -48,11 +80,11 @@ action_source() {
   esac
 }
 
-# Installs into $1/bin the release archive built from the action's own commit.
-# Fails when there is no such release; a download that doesn't match its
-# checksum stops the action.
+# Installs into $1/bin the release archive built from the action's own commit,
+# downloading it to $2 with the token $3. Fails when there is no such release;
+# a download that doesn't match its checksum stops the action.
 install_release() {
-  local stage=$1 repo=${ACTION_REPOSITORY:-} ref=${ACTION_REF:-} version tag target asset status
+  local stage=$1 work=$2 token=$3 repo=${ACTION_REPOSITORY:-} ref=${ACTION_REF:-} version tag target asset status expected
   version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$GITHUB_ACTION_PATH/Cargo.toml" | head -1)
   tag="v$version"
   if ! command -v gh >/dev/null; then
@@ -67,23 +99,25 @@ install_release() {
     echo "The action's repository, ref or version is unknown."
     return 1
   fi
-  status=$(gh api "repos/$repo/compare/$tag...$ref" --jq .status)
+  status=$(GH_TOKEN=$token gh api "repos/$repo/compare/$tag...$ref" --jq .status)
   if [ "$status" != identical ]; then
     echo "$repo@$ref isn't release $tag, or GitHub's API didn't say."
     return 1
   fi
   asset="enocone-$target.tar.gz"
-  if ! gh release download "$tag" -R "$repo" -p "$asset" -p "$asset.sha256" -D "$work" ||
+  if ! GH_TOKEN=$token gh release download "$tag" -R "$repo" -p "$asset" -p "$asset.sha256" -D "$work" ||
     [ ! -f "$work/$asset" ] || [ ! -f "$work/$asset.sha256" ]; then
     echo "Release $tag has no $asset with its .sha256."
     return 1
   fi
-  if [ "$(shasum -a 256 "$work/$asset" | cut -d' ' -f1)" != "$(tr -d '[:space:]' < "$work/$asset.sha256")" ]; then
+  read -r expected _ < "$work/$asset.sha256"
+  if [ "$(shasum -a 256 "$work/$asset" | cut -d' ' -f1)" != "${expected:-}" ]; then
     echo "::error title=enocone::$asset from release $tag doesn't match its .sha256, so it wasn't installed."
     exit 1
   fi
-  if ! { mkdir "$stage/bin" && tar -xzf "$work/$asset" -C "$stage/bin" && "$stage/bin/enocone" --version >/dev/null; }; then
-    echo "The enocone in release $tag doesn't run on this runner."
+  if ! { mkdir "$stage/bin" && tar -xzf "$work/$asset" -C "$stage/bin" &&
+    [ "$("$stage/bin/enocone" --version 2>/dev/null)" = "enocone $version" ]; }; then
+    echo "The enocone in release $tag doesn't run on this runner, or isn't $version."
     rm -rf "${stage:?}/bin"
     return 1
   fi
@@ -94,10 +128,11 @@ case "${1:-}" in
 check)
   key=$(source_key)
   read -r repository ref <<< "$(action_source)"
-  if [ -x "$root/bin/enocone" ] && [ "$(cat "$root/source-key" 2>/dev/null)" = "$key" ]; then
+  if installed "$key"; then
     echo "enocone for this source is already installed."
     reuse=true
   else
+    discard
     reuse=false
   fi
   {
@@ -108,21 +143,22 @@ check)
   } >> "$out"
   ;;
 install)
-  if [ "${CACHE_HIT:-}" = true ] && [ -x "$root/bin/enocone" ]; then
-    stamp "$root"
+  token=${GH_TOKEN:-}
+  unset GH_TOKEN
+  if [ "${CACHE_HIT:-}" = true ] && installed "$ENOCONE_KEY"; then
+    echo "enocone was restored from the cache."
     exit 0
   fi
   mkdir -p "${root%/*}"
   stage=$(mktemp -d "$root.XXXXXX")
   work=$(mktemp -d)
   trap 'rm -rf "$stage" "$work"' EXIT
-  if ! install_release "$stage"; then
+  if ! install_release "$stage" "$work" "$token"; then
     echo "Building enocone from the action's source."
     cargo install --locked --path "$GITHUB_ACTION_PATH/crates/enocone-cli" --root "$stage" || exit
   fi
   stamp "$stage"
-  rm -rf "$root"
-  mv "$stage" "$root"
+  place "$stage"
   ;;
 path)
   echo "$root/bin" >> "${GITHUB_PATH:-/dev/null}"
@@ -134,16 +170,16 @@ browsers)
   installed="${RUNNER_TEMP:?}/enocone-browsers/$ENOCONE_KEY"
   read -ra names <<< "${INPUT_BROWSERS:-}"
   missing=()
-  for name in "${names[@]}"; do
+  for name in ${names[@]+"${names[@]}"}; do
     [ -e "$installed/$name" ] || missing+=("$name")
   done
   if [ ${#names[@]} -gt 0 ] && [ ${#missing[@]} -eq 0 ]; then
     echo "Already installed in this job: ${names[*]}"
     exit 0
   fi
-  enocone install-browsers "${missing[@]}" --with-deps || exit
+  enocone install-browsers ${missing[@]+"${missing[@]}"} --with-deps || exit
   mkdir -p "$installed"
-  for name in "${missing[@]}"; do
+  for name in ${missing[@]+"${missing[@]}"}; do
     touch "$installed/$name"
   done
   ;;
@@ -153,7 +189,7 @@ run)
   # Extra arguments are split on spaces, like a command line (no globbing).
   set -f
   # shellcheck disable=SC2086
-  enocone run "${env_args[@]}" --out enocone-report ${INPUT_ARGS:-} 2>&1 | tee enocone-run.log
+  enocone run ${env_args[@]+"${env_args[@]}"} --out enocone-report ${INPUT_ARGS:-} 2>&1 | tee enocone-run.log
   code=${PIPESTATUS[0]}
   set +f
   case $code in

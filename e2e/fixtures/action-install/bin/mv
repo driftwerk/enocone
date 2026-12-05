@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# mv. With STUB_RACE set, the first time ~/.cache/enocone-bin is moved aside,
+# another job sharing the home installs enocone there at once, stamped with
+# that key and marked `racer`.
+command -p mv "$@" || exit
+root="$HOME/.cache/enocone-bin"
+if [ -n "${STUB_RACE:-}" ] && [ "$1" = "$root" ] && [ ! -e "$STUB_CALLS.raced" ]; then
+  touch "$STUB_CALLS.raced"
+  mkdir -p "$root/bin"
+  cp "$(dirname "$0")/enocone" "$root/bin/enocone"
+  echo "$STUB_RACE" > "$root/source-key"
+  touch "$root/racer"
+fi

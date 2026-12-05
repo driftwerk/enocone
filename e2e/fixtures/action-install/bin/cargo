@@ -2,6 +2,7 @@
 # `cargo install … --root <dir>` as the action calls it: puts the stub enocone
 # in <dir>/bin.
 echo "cargo $*" >> "$STUB_CALLS"
+[ -n "${GH_TOKEN:-}" ] && echo "cargo saw GH_TOKEN" >> "$STUB_CALLS"
 while [ $# -gt 0 ]; do
   [ "$1" = --root ] && root=$2
   shift
