@@ -46,9 +46,9 @@ place() {
       return 0
     fi
     discard
-    perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$1" "$root" && return 0
+    perl -e 'rename $ARGV[0], $ARGV[1] or die "$!\n"' "$1" "$root" && return 0
   done
-  echo "::error title=enocone::Another job kept replacing $root (tried $attempt times)."
+  echo "::error title=enocone::Couldn't put enocone in place at $root after $attempt attempts."
   return 1
 }
 

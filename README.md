@@ -296,8 +296,9 @@ same job reuse them. The first use restores them from the Actions cache,
 keyed by the action's source. On a cache miss, when the action's commit is a
 release (pinned to `vX.Y.Z`, to a commit tagged with it, or to `v0`), it
 installs that release's archive for Linux (x64, arm64) or macOS (Apple
-Silicon) after checking it against its `.sha256`. An archive that doesn't
-match fails the action. Otherwise, it builds enocone with `cargo install`,
+Silicon) after checking it against its `.sha256` and that its enocone
+reports the release's version. An archive that doesn't match its `.sha256`
+fails the action. Otherwise, it builds enocone with `cargo install`,
 which needs a Rust toolchain. It looks up the release with `gh` and the job's
 `github.token`, and builds when either is unavailable.
 
