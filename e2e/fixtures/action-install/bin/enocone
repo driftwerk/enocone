@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# enocone as the stub cargo builds it.
+echo "enocone $*" >> "${STUB_CALLS:-/dev/null}"
+echo "enocone built"
