@@ -26,8 +26,9 @@ flowchart LR
 
 ## Rules
 
-- The action's run and publish logic live in a script in the action, so a
-  step's header shows one command, not the script and its messages.
+- The action's install, run and publish logic live in a script in the
+  action, so a step's header shows one command, not the script and its
+  messages.
 - Its outputs are:
   - `outcome`: `passed`, `failed`, `invalid` or `error`, following the exit
     codes
@@ -101,5 +102,5 @@ flowchart LR
      echo "messages $(grep -c '::notice\|::warning\|Published' "$f")"
      echo "inputs in shell $(grep -E '^\s+run:' "$f" | grep -c '\${{ inputs')"
    expect:
-     stdout: "scripts 2\nmessages 0\ninputs in shell 0\n"
+     stdout: "scripts 0\nmessages 0\ninputs in shell 0\n"
    ```

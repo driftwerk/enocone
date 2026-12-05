@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# gh as the action calls it, recording whether it was given GH_TOKEN. `api`
+# answers STUB_STATUS, and fails as a rate limit when that is `unavailable`.
+# `release download` copies the assets named by -p from the STUB_RELEASE
+# folder into -D, and fails when none match.
+echo "gh $*" >> "$STUB_CALLS"
+[ -n "${GH_TOKEN:-}" ] && echo "gh saw GH_TOKEN" >> "$STUB_CALLS"
+case "$1" in
+api)
+  [ "$STUB_STATUS" = unavailable ] && { echo "HTTP 429: rate limited" >&2; exit 1; }
+  echo "$STUB_STATUS"
+  ;;
+release)
+  patterns=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -p) patterns+=("$2"); shift ;;
+      -D) dir=$2; shift ;;
+    esac
+    shift
+  done
+  found=0
+  for p in "${patterns[@]}"; do
+    [ -f "$STUB_RELEASE/$p" ] && cp "$STUB_RELEASE/$p" "$dir/" && found=1
+  done
+  [ "$found" = 1 ] || { echo "no assets match the file pattern" >&2; exit 1; }
+  ;;
+esac

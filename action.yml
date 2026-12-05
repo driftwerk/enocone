@@ -59,45 +59,50 @@ outputs:
 runs:
   using: composite
   steps:
-    # The action builds enocone from its own checkout, so `uses: driftwerk/enocone@<ref>`
-    # pins the version. The cache key is a hash of that source (hashFiles can't
-    # see the action's folder when it is outside the workspace).
-    - name: Fingerprint enocone source
+    # enocone is installed once per job and source: a later use of the action
+    # reuses it. Otherwise it comes from the cache (keyed by a hash of the
+    # action's source), the release built from the action's commit, or a build.
+    - name: Check for an installed enocone
       id: src
       shell: bash
-      run: |
-        cd "$GITHUB_ACTION_PATH"
-        hash=$(find Cargo.toml Cargo.lock crates -type f -not -path '*/target/*' -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)
-        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      env:
+        ACTION_REPOSITORY: ${{ github.action_repository }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" check
 
     - name: Cache enocone and browsers
       id: cache
+      if: steps.src.outputs.reuse != 'true'
       uses: actions/cache@v6
       with:
         path: |
           ~/.cache/enocone-bin
           ~/.cache/playwright-rust
           ~/.cache/ms-playwright
-        key: enocone-${{ runner.os }}-${{ steps.src.outputs.hash }}
+        key: ${{ steps.src.outputs.key }}
 
-    - name: Build enocone
-      if: steps.cache.outputs.cache-hit != 'true'
+    - name: Install enocone
+      if: steps.src.outputs.reuse != 'true'
       shell: bash
-      run: cargo install --locked --path "$GITHUB_ACTION_PATH/crates/enocone-cli" --root ~/.cache/enocone-bin
+      env:
+        ENOCONE_KEY: ${{ steps.src.outputs.key }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        ACTION_REPOSITORY: ${{ steps.src.outputs.repository }}
+        ACTION_REF: ${{ steps.src.outputs.ref }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" install
 
     - name: Put enocone on PATH
       shell: bash
-      run: |
-        echo "$HOME/.cache/enocone-bin/bin" >> "$GITHUB_PATH"
-        "$HOME/.cache/enocone-bin/bin/enocone" --version
+      run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" path
 
     - name: Install browsers
       if: inputs.browsers != 'none'
       shell: bash
       env:
+        ENOCONE_KEY: ${{ steps.src.outputs.key }}
         INPUT_BROWSERS: ${{ inputs.browsers }}
-      # One argument per browser name, so the list is split on spaces.
-      run: enocone install-browsers $INPUT_BROWSERS --with-deps
+      run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" browsers
 
     - name: Run flows
       id: run
