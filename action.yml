@@ -65,6 +65,9 @@ runs:
     - name: Check for an installed enocone
       id: src
       shell: bash
+      env:
+        ACTION_REPOSITORY: ${{ github.action_repository }}
+        ACTION_REF: ${{ github.action_ref }}
       run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" check
 
     - name: Cache enocone and browsers
@@ -84,8 +87,8 @@ runs:
       env:
         ENOCONE_KEY: ${{ steps.src.outputs.key }}
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
-        ACTION_REPOSITORY: ${{ github.action_repository }}
-        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPOSITORY: ${{ steps.src.outputs.repository }}
+        ACTION_REF: ${{ steps.src.outputs.ref }}
         GH_TOKEN: ${{ github.token }}
       run: bash "$GITHUB_ACTION_PATH/action/enocone-action.sh" install
 

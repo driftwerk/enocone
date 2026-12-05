@@ -37,8 +37,10 @@ flowchart LR
 - Otherwise, when the action's commit is the release `v<version in
   Cargo.toml>` and that release has the runner's archive and its `.sha256`,
   the archive is installed, if it matches the checksum and its enocone runs.
-  The repository and ref come from the `github.action_*` contexts, or from
-  the action's folder (`_actions/<owner>/<repo>/<ref>`).
+  The repository and ref come from the folder the runner downloaded the
+  action to (`_actions/<owner>/<repo>/<ref>`), else from the
+  `github.action_*` contexts, read before the action's own steps use other
+  actions.
 - An archive that doesn't match its `.sha256` fails the action. Anything else
   that keeps a release from being used (no `gh`, an API error, another
   commit, a missing asset or checksum, a runner with no build, an enocone
@@ -55,7 +57,7 @@ flowchart LR
    run: |
      "{{env.FIXTURES}}/action-install/action.sh" "{{run.tmp}}/fresh" check
      cat "{{run.tmp}}/fresh/output"
-   expect: { stdout: { matches: "^key=enocone-Linux-X64-[0-9a-f]{16}\\nreuse=false\\n$" } }
+   expect: { stdout: { matches: "^key=enocone-Linux-X64-[0-9a-f]{16}\\nreuse=false\\nrepository=\\nref=\\n$" } }
    capture: { key: { regex: "key=(\\S+)" } }
    ```
 
@@ -102,17 +104,19 @@ flowchart LR
 
 ## Then
 
-4. **A later use in the job reuses enocone stamped with its key, and not one stamped with another key or missing its binary**
+4. **A later use in the job reuses enocone stamped with its key, and not one stamped with another key or missing its binary; a reuse skips the cache and the install**
    ```exec
-   # Check the tagged job, then the same job with another stamp, then without its binary
+   # Check the tagged job, then the same job with another stamp, then without its binary, and count the steps a reuse skips
    run: |
      action="{{env.FIXTURES}}/action-install/action.sh"
      job="{{run.tmp}}/tagged"
      bin="$job/home/.cache/enocone-bin"
-     "$action" "$job" check >/dev/null && tail -1 "$job/output"
-     echo other > "$bin/source-key" && "$action" "$job" check >/dev/null && tail -1 "$job/output"
-     echo "{{key}}" > "$bin/source-key" && rm "$bin/bin/enocone" && "$action" "$job" check >/dev/null && tail -1 "$job/output"
-   expect: { stdout: "reuse=true\nreuse=false\nreuse=false\n" }
+     "$action" "$job" check >/dev/null && grep reuse= "$job/output" | tail -1
+     echo other > "$bin/source-key" && "$action" "$job" check >/dev/null && grep reuse= "$job/output" | tail -1
+     echo "{{key}}" > "$bin/source-key" && rm "$bin/bin/enocone" && "$action" "$job" check >/dev/null && grep reuse= "$job/output" | tail -1
+     f=action.yml; [ -f "$f" ] || f=../action.yml
+     grep -c "if: steps.src.outputs.reuse != 'true'" "$f"
+   expect: { stdout: "reuse=true\nreuse=false\nreuse=false\n2\n" }
    ```
 
 5. **A cache hit that restored the binary is stamped and used as it is; one that didn't installs enocone**
@@ -130,19 +134,24 @@ flowchart LR
    expect: { stdout: "hit: {{key}}, cargo 0\nmiss: {{key}}, cargo 1\n" }
    ```
 
-6. **Without the contexts, the repository and ref come from the action's folder**
+6. **The repository and ref come from the folder the runner downloaded the action to, else from the contexts, and the release is looked up with them**
    ```exec
-   # Install from a folder laid out as the runner downloads actions, and read what gh was asked
+   # Check from a folder laid out as the runner downloads actions, then from this repository with and without contexts, then install from the first
    run: |
+     action="{{env.FIXTURES}}/action-install/action.sh"
      repo=$(cd "{{env.FIXTURES}}/../.." && pwd)
      mkdir -p "{{run.tmp}}/runner/_actions/acme/tool"
      ln -s "$repo" "{{run.tmp}}/runner/_actions/acme/tool/v1"
-     ACTION_PATH="{{run.tmp}}/runner/_actions/acme/tool/v1" STUB_STATUS=identical STUB_RELEASE="{{run.tmp}}/release/good" \
-       ENOCONE_KEY="{{key}}" "{{env.FIXTURES}}/action-install/action.sh" "{{run.tmp}}/folder" install >/dev/null 2>&1
+     ACTION_PATH="{{run.tmp}}/runner/_actions/acme/tool/v1" ACTION_REPOSITORY=actions/cache ACTION_REF=v6 "$action" "{{run.tmp}}/folder" check
+     ACTION_REPOSITORY=acme/tool ACTION_REF=0123abc "$action" "{{run.tmp}}/contexts" check
+     ACTION_REF=0123abc "$action" "{{run.tmp}}/local" check
+     for job in folder contexts local; do grep -E '^(repository|ref)=' "{{run.tmp}}/$job/output" | paste -sd ' ' -; done
+     ACTION_PATH="{{run.tmp}}/runner/_actions/acme/tool/v1" ACTION_REPOSITORY=acme/tool ACTION_REF=v1 STUB_STATUS=identical \
+       STUB_RELEASE="{{run.tmp}}/release/good" ENOCONE_KEY="{{key}}" "$action" "{{run.tmp}}/folder" install >/dev/null 2>&1
      version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/Cargo.toml" | head -1)
      sed "s/v$version/v<version>/g" "{{run.tmp}}/folder/calls"
    expect:
-     stdout: "gh api repos/acme/tool/compare/v<version>...v1 --jq .status\ngh release download v<version> -R acme/tool -p enocone-x86_64-unknown-linux-gnu.tar.gz -p enocone-x86_64-unknown-linux-gnu.tar.gz.sha256 -D "
+     stdout: "repository=acme/tool ref=v1\nrepository=acme/tool ref=0123abc\nrepository= ref=\ngh api repos/acme/tool/compare/v<version>...v1 --jq .status\ngh release download v<version> -R acme/tool -p enocone-x86_64-unknown-linux-gnu.tar.gz -p enocone-x86_64-unknown-linux-gnu.tar.gz.sha256 -D "
    ```
 
 7. **The PATH step puts the installed enocone first and prints its version**

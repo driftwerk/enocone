@@ -29,19 +29,21 @@ target_triple() {
   esac
 }
 
-# "owner/repo ref" of the action itself. The contexts can be empty inside a
-# composite action; a downloaded action lives in _actions/<owner>/<repo>/<ref>.
+# "owner/repo ref" of the action itself: from the folder the runner
+# downloaded it to (_actions/<owner>/<repo>/<ref>), else from the contexts,
+# which can be wrong inside a composite action.
 action_source() {
-  if [ -n "${ACTION_REPOSITORY:-}" ] && [ -n "${ACTION_REF:-}" ]; then
-    echo "$ACTION_REPOSITORY $ACTION_REF"
-    return
-  fi
   case "$GITHUB_ACTION_PATH" in
     */_actions/*/*/*)
       local rest=${GITHUB_ACTION_PATH#*/_actions/}
       local owner=${rest%%/*}
       rest=${rest#*/}
       echo "$owner/${rest%%/*} ${rest#*/}"
+      ;;
+    *)
+      if [ -n "${ACTION_REPOSITORY:-}" ] && [ -n "${ACTION_REF:-}" ]; then
+        echo "$ACTION_REPOSITORY $ACTION_REF"
+      fi
       ;;
   esac
 }
@@ -50,8 +52,7 @@ action_source() {
 # Fails when there is no such release; a download that doesn't match its
 # checksum stops the action.
 install_release() {
-  local stage=$1 repo ref version tag target asset status
-  read -r repo ref <<< "$(action_source)"
+  local stage=$1 repo=${ACTION_REPOSITORY:-} ref=${ACTION_REF:-} version tag target asset status
   version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$GITHUB_ACTION_PATH/Cargo.toml" | head -1)
   tag="v$version"
   if ! command -v gh >/dev/null; then
@@ -92,6 +93,7 @@ install_release() {
 case "${1:-}" in
 check)
   key=$(source_key)
+  read -r repository ref <<< "$(action_source)"
   if [ -x "$root/bin/enocone" ] && [ "$(cat "$root/source-key" 2>/dev/null)" = "$key" ]; then
     echo "enocone for this source is already installed."
     reuse=true
@@ -101,6 +103,8 @@ check)
   {
     echo "key=$key"
     echo "reuse=$reuse"
+    echo "repository=$repository"
+    echo "ref=$ref"
   } >> "$out"
   ;;
 install)
