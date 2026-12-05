@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The GitHub Action's steps: `enocone-action.sh check|install|path|browsers`
-# install enocone, `enocone-action.sh run|publish` run it from the project folder.
+# The GitHub Action's steps. `check`, `install`, `path` and `browsers` install
+# enocone; `run` and `publish` run it from the project folder.
 #
 # Inputs arrive as environment variables (INPUT_*), never pasted into shell
 # code. Outputs go to $GITHUB_OUTPUT and the job summary to
@@ -64,7 +64,7 @@ install_release() {
     return 1
   fi
   if [ -z "$repo" ] || [ -z "$ref" ] || [ -z "$version" ]; then
-    echo "The action's repository or ref is unknown (a local action)."
+    echo "The action's repository, ref or version is unknown."
     return 1
   fi
   status=$(gh api "repos/$repo/compare/$tag...$ref" --jq .status)
