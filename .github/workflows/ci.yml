@@ -28,6 +28,16 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+  # The security scan's own tests: what it checks, and what counts as action.
+  scripts:
+    name: Security scan tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -I .github/scripts/test_security_scan.py -v
+
   # The demo suite through the action itself, against the fixture app.
   demo:
     runs-on: ubuntu-latest
