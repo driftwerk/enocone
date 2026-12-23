@@ -1,6 +1,6 @@
 name: Security scan
 
-# Daily: known vulnerabilities (Trivy) and end-of-life software (xeol) in the
+# Daily: known vulnerabilities (Trivy) and end-of-life software (endoflife.date) in the
 # workspace's dependencies and in the Docker image built from ./Dockerfile.
 # Findings land in one GitHub issue, which closes itself once a scan is clean.
 

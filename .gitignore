@@ -6,3 +6,4 @@ enocone-report/
 !crates/enocone-report/
 enocone-docs/
 .enocone.env
+__pycache__/
